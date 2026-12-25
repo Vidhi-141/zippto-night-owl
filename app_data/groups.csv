@@ -1,3 +1,9 @@
-grp,users
-free_delivery,21098
-control,20902
+city,grp,users,pre_orders,pre_gmv
+Bengaluru,control,7119,23906.0,13817275.34
+Bengaluru,free_delivery,7255,24480.0,14093972.25
+Gurugram,control,3798,12999.0,7513383.74
+Gurugram,free_delivery,3729,12764.0,7405723.19
+Hyderabad,control,3731,12856.0,7385836.66
+Hyderabad,free_delivery,3727,12546.0,7205682.49
+Mumbai,control,6254,21601.0,12521282.29
+Mumbai,free_delivery,6387,22103.0,12684244.8

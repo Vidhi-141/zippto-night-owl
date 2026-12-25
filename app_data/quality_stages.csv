@@ -1,0 +1,5 @@
+stage,total_rows
+1 Raw orders.csv,340249
+2 After deduplication,336547
+3 After dropping tests,335647
+4 Delivered orders,316981

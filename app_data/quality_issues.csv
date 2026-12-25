@@ -1,0 +1,7 @@
+issue,rows_affected,fix
+UTC timestamps (legacy_pos),102224,Shift +5h30m to IST before deduplication
+Non-standard city spelling,102359,Normalize 13 raw variants to 4 canonical cities
+"Duplicate (order_id, status)",3702,Keep 1 row after normalizing time & city (app preferred)
+Test orders (after dedup),900,"Drop rows where is_test = true (917 raw, 17 were dupes)"
+Refunds as negative rows,10005,Strip -R suffix and attach refunded GMV to parent order
+Cancelled orders,8661,Exclude from delivered order metrics
