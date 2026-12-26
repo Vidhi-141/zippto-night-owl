@@ -74,14 +74,15 @@ SELECT
   round(coalesce(o.orders, 0) / s.nights, 1) AS orders_per_night,
   round(o.cm_pre_store / o.orders, 2) AS cm_pre_store_per_order,
   round(2300.0 / (o.cm_pre_store / o.orders), 1) AS breakeven_orders_per_night,
-  round(coalesce(o.cm_pre_store, 0) - s.store_cost, 0) AS profit_8wk,
-  round((coalesce(o.cm_pre_store, 0) - s.store_cost) / (s.nights / 7.0), 0) AS weekly_profit,
+  round(coalesce(o.cm_pre_store, 0) - s.store_cost, 0) AS cm_after_store_8wk,
+  round((coalesce(o.cm_pre_store, 0) - s.store_cost) / (s.nights / 7.0), 0) AS weekly_cm_after_store,
   round((coalesce(o.cm_pre_store, 0) - s.store_cost) / o.orders, 2) AS cm_per_order
 FROM s
 LEFT JOIN o USING (store_id)
-ORDER BY weekly_profit;
+ORDER BY weekly_cm_after_store;
 
--- C. Counterfactual: what if free delivery ended (all users charged Rs 25 at control order rate)?
+-- C. Counterfactual: what if free delivery ended (all users charged Rs 25)?
+-- Uses exact city-specific assignment ratios (total_users_c / control_users_c).
 WITH ctrl AS (
   SELECT
     e.city,
@@ -92,10 +93,15 @@ WITH ctrl AS (
   WHERE e.since_launch AND e.is_night AND x.experiment_group = 'control'
   GROUP BY 1
 ),
-scale_factor AS (
+scale_city AS (
   SELECT
-    count(*)::DOUBLE / count(*) FILTER (WHERE experiment_group = 'control') AS mult
-  FROM experiment
+    c.city,
+    count(*)::DOUBLE AS total_users,
+    count(*) FILTER (WHERE x.experiment_group = 'control')::DOUBLE AS ctrl_users,
+    count(*)::DOUBLE / count(*) FILTER (WHERE x.experiment_group = 'control') AS scale_factor
+  FROM experiment x
+  JOIN customers c USING (customer_id)
+  GROUP BY 1
 ),
 s AS (
   SELECT city, count(DISTINCT store_id) AS stores, sum(store_cost) AS store_cost
@@ -105,13 +111,14 @@ s AS (
 SELECT
   c.city,
   s.stores,
-  round(c.ctrl_orders * sf.mult, 0) AS projected_orders_8wk,
-  round(c.ctrl_orders * sf.mult / (s.stores * 56.0), 1) AS projected_orders_per_store_night,
+  round(sc.scale_factor, 4) AS city_scale_factor,
+  round(c.ctrl_orders * sc.scale_factor, 0) AS projected_orders_8wk,
+  round(c.ctrl_orders * sc.scale_factor / (s.stores * 56.0), 1) AS projected_orders_per_store_night,
   round(c.ctrl_cm_pre_store / c.ctrl_orders, 2) AS ctrl_cm_pre_store,
   round(2300.0 / (c.ctrl_cm_pre_store / c.ctrl_orders), 1) AS new_breakeven_orders,
-  round(c.ctrl_cm_pre_store * sf.mult - s.store_cost, 0) AS projected_profit_8wk,
-  round((c.ctrl_cm_pre_store * sf.mult - s.store_cost) / 8.0, 0) AS projected_weekly_profit
+  round(c.ctrl_cm_pre_store * sc.scale_factor - s.store_cost, 0) AS projected_cm_after_store_8wk,
+  round((c.ctrl_cm_pre_store * sc.scale_factor - s.store_cost) / 8.0, 0) AS projected_weekly_cm_after_store
 FROM ctrl c
+JOIN scale_city sc USING (city)
 JOIN s USING (city)
-CROSS JOIN scale_factor sf
-ORDER BY projected_profit_8wk DESC;
+ORDER BY projected_cm_after_store_8wk DESC;
