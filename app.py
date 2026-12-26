@@ -232,12 +232,27 @@ def inject_css(T):
             color: {T["ink"]} !important;
             fill: {T["ink"]} !important;
           }}
+          div[data-baseweb="select"] div[data-baseweb="tag"],
+          div[data-baseweb="select"] span[data-baseweb="tag"],
+          span[data-baseweb="tag"],
           div[data-baseweb="tag"] {{
             background: {T["pill_bg"]} !important;
+            background-color: {T["pill_bg"]} !important;
             border: 1px solid {T["pill_bd"]} !important;
+            color: {T["pill_fg"]} !important;
           }}
+          div[data-baseweb="select"] span[data-baseweb="tag"] span,
+          div[data-baseweb="select"] div[data-baseweb="tag"] span,
+          span[data-baseweb="tag"] span,
           div[data-baseweb="tag"] span {{
-            color: {T["ink"]} !important;
+            color: {T["pill_fg"]} !important;
+          }}
+          div[data-baseweb="select"] span[data-baseweb="tag"] svg,
+          div[data-baseweb="select"] div[data-baseweb="tag"] svg,
+          span[data-baseweb="tag"] svg,
+          div[data-baseweb="tag"] svg {{
+            fill: {T["pill_fg"]} !important;
+            color: {T["pill_fg"]} !important;
           }}
           div[data-testid="stChatMessage"] {{
             background: {T["card_bg"]};
