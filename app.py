@@ -134,11 +134,11 @@ def style_fig(fig, height=340):
     fig.update_layout(
         template="plotly_white",
         height=height,
-        margin=dict(l=16, r=16, t=38, b=16),
+        margin=dict(l=16, r=16, t=48, b=44),
         font=dict(family="sans-serif", size=12, color=PALETTE["ink"]),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        legend=dict(orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5),
         hoverlabel=dict(bgcolor="#0F172A", font_color="#F8FAFC"),
     )
     fig.update_xaxes(showgrid=False, linecolor=PALETTE["border"])
@@ -183,7 +183,7 @@ orders, groups, store_weeks, exp_users, q_issues, q_stages = load_data()
 # ---------------------------------------------------------------------------
 with st.sidebar:
     st.markdown("### 🌙 Filters")
-    st.caption("All charts, KPIs, and tables respond live.")
+    st.caption("Filters apply to KPIs, Overview, Unit Economics & Drill-Down. Other tabs state their scope.")
 
     all_cities = sorted(orders["city"].unique())
     cities = st.multiselect("City", all_cities, placeholder="All 4 cities")
@@ -319,10 +319,10 @@ with tab_overview:
     st.markdown(
         """
         <div class="callout">
-          <b>Executive read:</b> Late-night orders are <b>margin-positive per order before store rent (+₹48.71)</b>,
-          but lose <b>₹6.32 L over 8 weeks (-₹21.52/order)</b> once fixed rent (₹2,300/store-night) and the free-delivery waiver
-          are counted. Ending free delivery flips <b>Bengaluru positive</b> and brings <b>Mumbai close to break-even</b>;
-          Gurugram and Hyderabad remain deeply underwater.
+          <b>Executive read (full 8-week launch baseline):</b> Night orders are <b>cash-positive on average before store rent (+₹48.71/order)</b>,
+          though <b>13.6% (3,992 orders — 89% on free delivery)</b> lose money even before rent. Overall, Night Owl loses
+          <b>₹6.32 L over 8 weeks (−₹21.52/order)</b> after fixed rent (₹2,300/store-night). Ending free delivery flips
+          <b>Bengaluru positive</b> and brings <b>Mumbai close to break-even</b>; Gurugram and Hyderabad stay deeply underwater.
         </div>
         """,
         unsafe_allow_html=True,
@@ -332,10 +332,11 @@ with tab_overview:
     with c1:
         st.subheader("Margin per order by hour band")
         band_df = summarize(view, "hour_band").reindex([b for b in band_order if b in view["hour_band"].unique()]).reset_index()
+        band_df["band_label"] = band_df["hour_band"].str.replace("-", "–", regex=False)
         colors = [PALETTE["coral"] if v < 0 else PALETTE["teal"] for v in band_df["margin_per_order"]]
         fig_band = go.Figure(
             go.Bar(
-                x=band_df["hour_band"],
+                x=band_df["band_label"],
                 y=band_df["margin_per_order"],
                 marker_color=colors,
                 text=[f"₹{v:,.2f}" for v in band_df["margin_per_order"]],
@@ -345,7 +346,7 @@ with tab_overview:
             )
         )
         fig_band.add_hline(y=0, line_color=PALETTE["ink"], line_width=1)
-        fig_band.update_layout(yaxis_title="₹ per order", xaxis_title="Hour band (IST)")
+        fig_band.update_layout(yaxis_title="₹ per order", xaxis_title="Hour band (IST)", xaxis=dict(type="category"))
         st.plotly_chart(style_fig(fig_band, 310), width="stretch")
 
     with c2:
@@ -461,6 +462,7 @@ with tab_econ:
         st.subheader("City × hour band margin heatmap (₹/order)")
         hm = view.pivot_table(index="city", columns="hour_band", values="eff_margin", aggfunc="mean")
         hm = hm[[b for b in band_order if b in hm.columns]]
+        hm.columns = [f"{b.replace('-', '–')} IST" for b in hm.columns]
         fig_hm = px.imshow(
             hm,
             text_auto=".2f",
@@ -469,6 +471,8 @@ with tab_econ:
             color_continuous_midpoint=0,
             labels=dict(x="Hour band (IST)", y="City", color="₹/order"),
         )
+        fig_hm.update_xaxes(type="category")
+        fig_hm.update_yaxes(type="category")
         st.plotly_chart(style_fig(fig_hm, 360), width="stretch")
 
     st.subheader("Hour-by-hour economics (04:00–06:00 closed)")
@@ -600,11 +604,11 @@ with tab_drill:
             )
         )
         fig_be.update_layout(
-            title=f"{sel_city}: Night orders/night vs break-even (15 of 16 stores across Zippto are below break-even)",
+            title=f"{sel_city}: Night orders/night vs break-even",
             xaxis_title="Orders per store-night",
             yaxis_title="",
         )
-        st.plotly_chart(style_fig(fig_be, 260), width="stretch")
+        st.plotly_chart(style_fig(fig_be, 285), width="stretch")
 
     st.dataframe(
         store_tbl[["store_id", "orders", "net_gmv", "aov", "margin_per_order", "total_margin", "repeat_rate", "on_time"]].style.format({
@@ -656,8 +660,8 @@ with tab_drill:
 # ===========================================================================
 with tab_exp:
     st.caption(
-        "Intention-to-treat (ITT) readout across all **assigned** users, including those who placed zero orders. "
-        "Respects the **City** and **Week** filters (not Hour Band)."
+        "Intention-to-treat (ITT) readout across all **assigned** users, including zero-order users. "
+        "Randomization checks and the 8-week table follow the **City** filter only; the weekly novelty charts follow **City** and **Week**."
     )
 
     eu = exp_users.copy()
@@ -798,7 +802,10 @@ with tab_exp:
 # ===========================================================================
 with tab_sim:
     st.subheader("CFO decision simulator (8-week Night Owl projection)")
-    st.caption("Adjust levers below to test how policy changes affect night profitability.")
+    st.caption(
+        "Uses the full post-launch dataset (weeks 9–16) and the levers below — independent of sidebar filters. "
+        "Matches `sql/04_unit_economics.sql` global control-rate scaling."
+    )
 
     sc1, sc2, sc3 = st.columns([1.2, 1.1, 1.0])
     with sc1:
@@ -818,15 +825,14 @@ with tab_sim:
         store_cost_input = st.number_input("Store cost / store-night (₹)", min_value=500, max_value=5000, value=2300, step=100)
 
     night_all = orders[(orders["is_night"]) & (orders["since_launch"])]
-    total_users_city = groups.groupby("city")["users"].sum()
-    ctrl_users_city = groups[groups["grp"] == "control"].groupby("city")["users"].sum()
+    global_scale = groups["users"].sum() / groups[groups["grp"] == "control"]["users"].sum()
 
     sim_rows = []
     for city in sim_cities:
         sub = night_all[night_all["city"] == city]
         if end_free_deliv:
             sub_ctrl = sub[sub["grp"] == "control"]
-            scale = total_users_city[city] / ctrl_users_city[city]
+            scale = global_scale
             proj_orders = len(sub_ctrl) * scale
             cm_pre_unit = sub_ctrl["eff_cm_pre"].mean()
             proj_cm_pre = sub_ctrl["eff_cm_pre"].sum() * scale
@@ -918,13 +924,15 @@ with tab_sim:
 with tab_qa:
     st.subheader("Ask the data (deterministic Q&A — no API key needed)")
     st.caption(
-        "Try asking: *which city loses the most?*, *what is the night margin?*, *did free delivery work?*, "
-        "*how many duplicates were removed?*, *what is the night repeat rate?*, *do night users order more in the day?*, "
-        "or *what should the CFO do?*"
+        "Answers always query the full cleaned post-launch dataset (weeks 9–16, all 4 cities), independent of sidebar filters. "
+        "Try: *are late-night orders losing money?*, *which city loses the most?*, *did free delivery work?*, "
+        "*how many duplicates were removed?*, *what is the night repeat rate?*, or *what should the CFO do?*"
     )
 
     def answer_question(q_text):
         q = q_text.lower().strip()
+        # Strip 'late-night' / 'late night' before SLA checks so profitability questions don't match 'late'
+        q_no_ln = re.sub(r"late[\s-]+night", "night", q)
         sl = orders[orders["since_launch"]]
         ni = sl[sl["is_night"]]
         dy = sl[~sl["is_night"]]
@@ -938,36 +946,20 @@ with tab_qa:
                 "Removed **3,702 duplicate `(order_id, status)` rows**, **900 test orders** (post-dedup), and **8,661 cancelled orders**, and attached **10,005 negative refund rows** to their parent orders. "
                 "Final cleaned dataset: **316,981 delivered orders** across 16 weeks."
             )
-        if any(w in q for w in ["city", "worst", "most negative", "lose", "rank", "hyderabad", "gurugram", "bengaluru", "mumbai"]):
+        if any(w in q for w in ["city", "worst", "most negative", "rank", "hyderabad", "gurugram", "bengaluru", "mumbai"]):
             by_c = ni.groupby("city").agg(n=("order_id", "size"), m=("eff_margin", "mean"), p=("eff_margin", "sum")).sort_values("m")
             lines = "\n".join(f"- **{c}:** ₹{r.m:,.2f}/order ({fmt_inr(r.p)} total across {int(r.n):,} orders)" for c, r in by_c.iterrows())
             return f"**Night contribution margin by city (since launch):**\n{lines}\n\nWorst city per night order is **{by_c.index[0]}**."
         if any(w in q for w in ["repeat", "loyal", "habit"]):
             rep = 100 * (ni["customer_id"].value_counts() >= 2).mean()
             return f"**Night repeat rate:** Of **{ni['customer_id'].nunique():,}** customers who placed a night order since launch, **{rep:.2f}%** placed 2 or more."
-        if any(w in q for w in ["on-time", "on time", "sla", "late", "minute", "fast"]):
-            return (
-                f"**On-time % (since launch):** Night = **{100 * ni['on_time'].mean():.2f}%** "
-                f"(avg **{ni['delivered_minutes'].mean():.2f} min** vs **15 min** promise). "
-                f"Day = **{100 * dy['on_time'].mean():.2f}%** (avg **{dy['delivered_minutes'].mean():.2f} min** vs **10 min** promise). "
-                "Night only looks better on paper because its promise is 50% looser."
-            )
         if any(w in q for w in ["refund", "return"]):
             return (
                 f"**Refund rate (refunded GMV / gross GMV, since launch):** "
                 f"Night = **{100 * ni['refund'].sum() / ni['gmv'].sum():.3f}%** ({fmt_inr(ni['refund'].sum())}), "
                 f"Day = **{100 * dy['refund'].sum() / dy['gmv'].sum():.3f}%** ({fmt_inr(dy['refund'].sum())})."
             )
-        if any(w in q for w in ["day", "halo", "spillover", "cross"]):
-            f_d = exp_users[exp_users["grp"] == "free_delivery"]["post_day_orders"]
-            c_d = exp_users[exp_users["grp"] == "control"]["post_day_orders"]
-            p = stats.ttest_ind(f_d, c_d, equal_var=False).pvalue
-            return (
-                f"**Day-order halo check:** Free night delivery users placed **{f_d.mean():.4f}** day orders vs **{c_d.mean():.4f}** in control "
-                f"(diff **{f_d.mean() - c_d.mean():+.4f}**, Welch p = **{p:.3f}**). Not statistically significant — "
-                "Growth's daytime habit spillover is not supported by the data yet."
-            )
-        if any(w in q for w in ["experiment", "free delivery", "lift", "novelty", "a/b", "test"]):
+        if any(w in q for w in ["experiment", "free delivery", "lift", "novelty", "a/b"]):
             f_n = exp_users[exp_users["grp"] == "free_delivery"]["night_orders"].mean()
             c_n = exp_users[exp_users["grp"] == "control"]["night_orders"].mean()
             lift = 100 * (f_n / c_n - 1)
@@ -976,21 +968,40 @@ with tab_qa:
                 f"(**{lift:+.2f}%** lift). However, it didn't move conversion (21.53% vs 21.18%, p = 0.377) or AOV (+₹0.99), "
                 "cut night margin by **−₹12.48/user**, and the lift decayed from **+36.6% in Week 1** to **−0.03% in Week 8**."
             )
-        if any(w in q for w in ["aov", "basket", "average order"]):
-            return f"**AOV (since launch):** Night = **₹{ni['gmv'].mean():,.2f}**, Day = **₹{dy['gmv'].mean():,.2f}** (about ₹100 smaller baskets at night)."
-        if any(w in q for w in ["cfo", "decision", "recommend", "should", "do"]):
+        if any(w in q for w in ["halo", "spillover", "cross"]) or ("day" in q and "more" in q):
+            f_d = exp_users[exp_users["grp"] == "free_delivery"]["post_day_orders"]
+            c_d = exp_users[exp_users["grp"] == "control"]["post_day_orders"]
+            p = stats.ttest_ind(f_d, c_d, equal_var=False).pvalue
+            return (
+                f"**Day-order halo check:** Free night delivery users placed **{f_d.mean():.4f}** day orders vs **{c_d.mean():.4f}** in control "
+                f"(diff **{f_d.mean() - c_d.mean():+.4f}**, Welch p = **{p:.3f}**). Not statistically significant — "
+                "Growth's daytime habit spillover is not supported by the data yet."
+            )
+        if any(w in q for w in ["cfo", "decision", "recommend", "should"]):
             return (
                 "**Recommended decision for the CFO:**\n"
                 "1. **End free delivery immediately** (charge everyone ₹25) — the Week 8 lift is 0%.\n"
                 "2. **Pause Night Owl in Gurugram & Hyderabad** — even at full price they stay ~₹26–28k/wk underwater per city.\n"
                 "3. **Keep Bengaluru running** (+₹72.6k / 8 wk projected at ₹25 fee) and **consolidate Mumbai to 3 night stores** to cross break-even."
             )
-        if any(w in q for w in ["margin", "profit", "money", "make", "lose", "cm", "unit"]):
+        if any(w in q for w in ["margin", "profit", "money", "make", "lose", "losing", "loss", "cm", "unit"]):
+            neg_pct = 100.0 * (ni["cm_before_store"] < 0).mean()
             return (
-                f"**Margin per order (since launch):** Night = **₹{night_cm:,.2f}** "
-                f"(pre-store variable CM is **+₹{ni['cm_before_store'].mean():,.2f}**, total 8-wk profit **{fmt_inr(ni['eff_margin'].sum())}**). "
-                f"Day = **₹{day_cm:,.2f}**."
+                f"**Margin per order (since launch):** Yes — **late-night orders are losing money overall**: "
+                f"**₹{night_cm:,.2f}/order** (**{fmt_inr(ni['eff_margin'].sum())}** over 8 weeks). "
+                f"On average, variable CM before store rent is **+₹{ni['cm_before_store'].mean():,.2f}/order** "
+                f"(though **{neg_pct:.1f}%** of night orders lose money even before rent). "
+                f"Day = **₹{day_cm:,.2f}/order**."
             )
+        if any(w in q_no_ln for w in ["on-time", "on time", "sla", "late", "delay", "minute", "fast"]):
+            return (
+                f"**On-time % (since launch):** Night = **{100 * ni['on_time'].mean():.2f}%** "
+                f"(avg **{ni['delivered_minutes'].mean():.2f} min** vs **15 min** promise). "
+                f"Day = **{100 * dy['on_time'].mean():.2f}%** (avg **{dy['delivered_minutes'].mean():.2f} min** vs **10 min** promise). "
+                "Night only looks better on paper because its promise is 50% looser."
+            )
+        if any(w in q for w in ["aov", "basket", "average order"]):
+            return f"**AOV (since launch):** Night = **₹{ni['gmv'].mean():,.2f}**, Day = **₹{dy['gmv'].mean():,.2f}** (about ₹100 smaller baskets at night)."
         return (
             "I can answer questions about **unit economics/margin**, **city losses**, **AOV**, **on-time %**, "
             "**refund rate**, **repeat rate**, **data quality/duplicates**, **free-delivery experiment & novelty**, "
