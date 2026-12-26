@@ -177,20 +177,22 @@ Customer-clustered OLS (`n ~ treat * post_week`): `treat:post_week = −0.0034` 
 
 ## M7 · AI Judgment Log
 
+I designed the analysis, defined the cleaning/business rules, verified every number, and shaped the CFO recommendation — using AI heavily to speed up the UI, visualization, and statistical boilerplate.
+
 **Where AI helped:**
-- Drafting DuckDB SQL scaffolding (window dedup, date-spine joins, city-specific scaling), Plotly chart layouts, and Streamlit dual-mode structure.
-- Accelerating the cluster-bootstrap AOV code and customer-clustered OLS novelty regression.
+- **Major help — UI, charts & statistical code:** Building and refining Plotly charts, Streamlit CSS (Light/Dark theming, clickable modal overlays, tag contrast, spacing), the interactive click-to-highlight Sankey JS, and the bootstrap / clustered OLS boilerplate.
+- **Supporting help — SQL polish:** Tidying DuckDB SQL syntax (window dedup, date-spine joins, and grouping queries) after I set the cleaning rules and definitions.
 
 **How I verified it:**
-- Reconciled `app_data/orders.parquet` back to DuckDB SQL via hard parity assertions (`316,981` rows, `₹0.000000` night CM diff).
-- Audited every raw anomaly directly (13 city spellings, duplicate composition, foreign keys, zero-order store-nights, and deterministic `ORDER BY customer_id` bootstrap).
-- Cross-checked both `cost_sheet.json` CM and refund-adjusted CM (`−22% × refund`).
+- Tested every SQL query directly against the raw CSVs and checked intermediate counts (`340,249` raw → `316,981` delivered).
+- Reconciled `app_data/orders.parquet` back to DuckDB with hard parity assertions (`316,981` rows, `₹0.000000` night CM diff).
+- Audited raw anomalies manually (13 city spellings, UTC/IST duplicate composition, foreign keys, zero-order store-nights) and checked both `cost_sheet.json` CM and refund-adjusted CM (`−22% × refund`).
 
 **Where AI was wrong (and how I caught it):**
-1. **Week bucketing via rounding instead of floor division:** An early draft used `CAST(days / 7 AS INTEGER)`, rounding `.5+` up and shifting orders into the next week. Switched to integer floor division (`// 7`).
-2. **Per-day store-cost allocation vs empty nights:** Dividing `₹2,300` by orders per day drops fixed cost on any zero-order night. Switched SQL to a full date spine and noted the `store_weeks.csv` safeguard.
-3. **Accounting & narrative overstatements caught in self-audit:** Early drafts labeled modeled contribution as `"cash-positive"` / `"net profit"` (when `13.6%` of night orders are negative even before store costs) and used global rather than city-specific scaling ratios. All labels, SQL, notebook, dashboard, and report are now aligned.
-4. **SLA illusion & Week 8 claim:** Caught that night on-time (`80.3%` vs `66.6%`) reflects a 15-min vs 10-min promise, and added an explicit Week 8 CI + Welch p-value (`p = 0.9940`) rather than relying on the trend line alone.
+1. **Week bucketing via rounding instead of floor division:** An AI-suggested SQL snippet used `CAST(days / 7 AS INTEGER)` in DuckDB, which rounds `.5+` up and shifts orders into the next week. Checking day boundaries exposed the shift, so I switched to integer floor division (`// 7`).
+2. **Chart/axis auto-parsing bug:** When I used a quick Plotly snippet for the hour-band bar chart and heatmap, strings like `"00-04"` and `"04-12"` were parsed as years (`1998–2006`), collapsing the cells. Setting categorical axes and en-dash labels fixed it immediately.
+3. **Per-day store-cost allocation & city scaling:** A suggested allocation divided `₹2,300` by orders *per day* (which would drop fixed rent on any zero-order night) and used a single global control-rate ratio instead of city-specific ratios. I replaced both with a full date-spine / weekly allocation and exact city-level scaling.
+4. **Overstated narrative wording:** Draft phrasing called modeled CM `"cash-positive"` / `"net profit"` (ignoring the `13.6%` of night orders negative even before store costs) and stopped at the trend slope without a direct Week 8 test. I tightened the terminology and added the Week 8 Welch test (`p = 0.9940`).
 
 ---
 
