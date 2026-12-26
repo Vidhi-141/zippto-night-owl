@@ -194,12 +194,18 @@ Customer-clustered OLS (`n ~ treat * post_week`): `treat:post_week = −0.0034` 
 
 ---
 
-## Bonus Analyses
+## Bonus Analyses & Additional Growth Signals
 
 1. **Do night users order more during the day?**
    - **Causal (experiment):** `+0.0326` day orders/user (`p = 0.275`, CI `[−0.0260, +0.0912]`) — not significant.
-   - **Observational (pre vs post DiD):** Night buyers moved `3.454` → `3.439` (`Δ = −0.015`) vs non-night `3.399` → `3.437` (`Δ = +0.038`; diff `−0.053`, `p = 0.089`). No daytime spillover evidenced yet.
-2. **4-week night demand forecast (current pricing):**
+   - **Observational (pre vs post DiD):** Night buyers moved `3.454` → `3.439` (`Δ = −0.015`) vs non-night `3.399` → `3.437` (`Δ = +0.038`; diff `−0.053`, `p = 0.089`). Of `8,968` night buyers, **3,523 (39.3%)** increased day orders vs **42.6%** of non-night active buyers. No daytime spillover evidenced yet.
+2. **Additional levers surfaced in the dashboard (`Growth Signals` tab):**
+   - **Peak night hours:** `00:00–02:00` carries **71.8%** of all night orders (`00–01`: `12,281` / `41.9%`, `01–02`: `8,796` / `30.0%`), while `03:00–04:00` carries only **10.1%** (`2,963`).
+   - **Basket-size floor (MOV lever):** On free delivery, **100.0% of `<₹250` baskets (`1,829 / 1,829`)** lose money before store costs (`−₹21.24/order`) and `21.1%` of `₹250–₹500` baskets are negative. Above **`₹500`**, **0.0%** of orders in either group lose money before store costs.
+   - **Double-stacking `NIGHT15` + Free ₹0:** **33.3%** of stacked orders (`2,837` orders; `+₹25.15` avg pre-store CM) lose money before store costs — versus only **2.8%** on `Paid ₹25 + No promo` (`+₹64.34` avg CM).
+   - **Week 1 cohort retention:** Among Week 9 first-time night buyers, `Free ₹0` retained higher initially (`36.2%` vs `31.2%` in Wk 2) — then **finished *lower* than `Paid ₹25` by Week 8 (`30.5%` vs `33.5%`)**.
+   - **Day-of-week stability:** Night demand is remarkably flat Mon–Sun (`4,076` Thu to `4,308` Wed), so weekend-only operations would not capture a surge.
+3. **4-week night demand forecast (current pricing):**
    - Weeks 5–8 steady-state average: **3,570 orders/week**.
    - Linear trend (`−51.6 orders/week, R² = 0.705, p = 0.0091`): **3,436 → 3,384 → 3,332 → 3,281** orders/week for post-launch weeks 9–12.
-3. **Deterministic "Ask the Data" panel:** Built into both Executive View (with 4 one-click starter buttons) and Analyst Workbench — auditable, zero API keys, safe fallback on unsupported questions.
+4. **Interactive dual-mode dashboard & Q&A:** Executive View (Light/Dark toggle, full-card clickable KPI & experiment modals, BFS full-flow clickable Sankey diagrams, redesigned 2×2 starter-card `Q&A` tab) plus Analyst Workbench — zero API keys, safe fallback on unsupported questions.
